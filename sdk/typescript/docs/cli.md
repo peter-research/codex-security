@@ -517,6 +517,19 @@ A dry run reports `stateDirectory`, the root for saved scan state. It checks the
 storage location without creating a scan directory. Pass boolean scan options
 as bare flags or use lowercase `=true` or `=false`.
 
+`scan --dry-run` and SDK `preflight()` do not start Codex or a Deep Scan worker.
+They do not export the generated worker permission policy or run a command under
+that policy. There is currently no supported CLI or SDK operation for qualifying
+the actual Deep Scan worker sandbox without starting a scan. Do not treat a dry
+run, a separate command sandbox, or a serialized policy preview as proof that the
+worker enforces filesystem or network restrictions.
+
+Deep Scan workers use read-only execution to prevent workspace writes, but this
+does not create an offline environment or disable inherited MCP servers; see
+[Security](../../../SECURITY.md#scan-permissions). The Ubuntu AppArmor and
+unprivileged-user-namespace instructions below apply to the documented Docker
+deployment and do not provide a model-free test of the generated worker policy.
+
 When a cost limit is configured, `scan --dry-run` shows the resolved
 `maxCostUsd` and a `costLimitNote` explaining how the scan measures usage
 against the limit and why in-flight requests can exceed it.
