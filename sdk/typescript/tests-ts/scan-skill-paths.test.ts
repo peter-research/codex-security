@@ -128,6 +128,31 @@ test("checks credential home containment through directory links", async () => {
   ).toBe(config);
 });
 
+test("replaces cached skill rules that use an installation path alias", async () => {
+  const { root, home, plugin, blocked } = await fixture();
+  await mkdir(plugin.installedRoot, { recursive: true });
+  const alias = join(root, "linked installation");
+  await symlink(
+    plugin.installedRoot,
+    alias,
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  const config: JsonObject = {
+    skills: {
+      config: [
+        {
+          path: join(alias, "skills", "security-scan", "SKILL.md"),
+          enabled: true,
+        },
+      ],
+    },
+  };
+
+  expect(selection(await scanSkillConfig(config, plugin, home))).toEqual(
+    selection({ skills: { config: blocked } }),
+  );
+});
+
 test("leaves plugins outside the credential home and absent skills unchanged", async () => {
   const { root, home, plugin } = await fixture();
   const config: JsonObject = {
@@ -154,9 +179,11 @@ test.each([false, true])(
   async (profile) => {
     const { home, plugin } = await fixture();
     for (const skills of [
+      null,
       false,
       "invalid",
       [],
+      { config: [null] },
       { config: false },
       { config: "invalid" },
       { config: {} },
@@ -170,6 +197,14 @@ test.each([false, true])(
     }
   },
 );
+
+test("preserves null root skill settings for native validation", async () => {
+  const { home, plugin } = await fixture();
+  for (const skills of [null, { config: null }]) {
+    const config: JsonObject = { skills };
+    expect(await scanSkillConfig(config, plugin, home)).toBe(config);
+  }
+});
 
 test("inherits root skill rules when the selected profile's rules are null", async () => {
   const { home, plugin, blocked } = await fixture();
