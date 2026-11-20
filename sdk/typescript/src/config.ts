@@ -326,10 +326,16 @@ export function inlineToml(value: JsonValue): string {
 export function scanApprovalPolicy(
   config: Readonly<JsonObject>,
 ): "never" | "on-request" {
+  const profile = selectedScanProfile(config);
   const configured =
-    selectedScanProfile(config)?.["approval_policy"] ??
-    config["approval_policy"];
-  return configured === "never" ? "never" : "on-request";
+    profile && Object.hasOwn(profile, "approval_policy")
+      ? profile["approval_policy"]
+      : config["approval_policy"];
+  if (configured === undefined) return "on-request";
+  if (configured === "never" || configured === "on-request") return configured;
+  throw new ConfigurationError(
+    'Invalid Codex approval_policy; expected "on-request" or "never".',
+  );
 }
 
 /** @internal */

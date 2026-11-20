@@ -11,6 +11,7 @@ import {
   modelProviderConfigOverride,
   resolveCodexProfile,
   resolveCommandAuthConfig,
+  scanApprovalPolicy,
   scanPricingContext,
   scanModelConfiguration,
   scanModelProvider,
@@ -335,6 +336,28 @@ describe("Codex configuration", () => {
       approval_policy: "on-request",
       approvals_reviewer: "auto_review",
     });
+  });
+
+  test("rejects invalid approval policies instead of silently falling back", () => {
+    expect(scanApprovalPolicy({})).toBe("on-request");
+    expect(scanApprovalPolicy({ approval_policy: "never" })).toBe("never");
+    expect(scanApprovalPolicy({ approval_policy: "on-request" })).toBe(
+      "on-request",
+    );
+
+    expect(() => scanApprovalPolicy({ approval_policy: "invalid" })).toThrow(
+      ConfigurationError,
+    );
+    expect(() => scanApprovalPolicy({ approval_policy: null })).toThrow(
+      ConfigurationError,
+    );
+    expect(() =>
+      scanApprovalPolicy({
+        approval_policy: "never",
+        profile: "review",
+        profiles: { review: { approval_policy: "invalid" } },
+      }),
+    ).toThrow(ConfigurationError);
   });
 
   test("lets Codex honor native and managed credential storage", async () => {
