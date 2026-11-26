@@ -7,6 +7,70 @@ import { discoverDependencyRepository } from "../src/dependency-discovery.js";
 
 const pkg = { ecosystem: "npm", name: "sample-codec" };
 
+test("npm wildcard requests select prerelease lockfile versions without widening real ranges", async () => {
+  for (const [requested, expectedVersion] of [
+    ["*", "2.0.0-beta.3"],
+    ["", "2.0.0-beta.3"],
+    ["^2.0.0-beta.1", "2.0.0-beta.3"],
+    [">=1.0.0", undefined],
+  ] as const) {
+    const repo = await mkdtemp(join(tmpdir(), "npm-prerelease-lockfile-"));
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
+    try {
+      const manifest = {
+        name: "fixture-app",
+        dependencies: { [pkg.name]: requested },
+      };
+      await writeFile(join(repo, "package.json"), JSON.stringify(manifest));
+      await writeFile(
+        join(repo, "package-lock.json"),
+        JSON.stringify(
+          {
+            lockfileVersion: 3,
+            packages: {
+              "": manifest,
+              "node_modules/sample-codec": { version: "2.0.0-beta.3" },
+            },
+          },
+          null,
+          2,
+        ),
+      );
+      await writeFile(
+        join(repo, "main.js"),
+        "import codec from 'sample-codec';\ncodec.decode('fixture');\n",
+      );
+      git("init", "--quiet");
+      git("add", ".");
+      git(
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        "Fixture",
+      );
+
+      const result = await discoverDependencyRepository({
+        repository: repo,
+        package: pkg,
+        environment: { PATH: "" },
+      });
+      expect(result.manifests[0]?.selection?.version).toBe(expectedVersion);
+      expect(
+        result.coverage.gaps
+          .join("\n")
+          .includes("not established from a lockfile"),
+      ).toBe(!expectedVersion);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  }
+});
+
 test("caller ownership and installed versions come from the same committed workspace", async () => {
   const repo = await mkdtemp(join(tmpdir(), "dependency-workspace-"));
   const git = (...args: string[]) =>

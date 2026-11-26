@@ -499,7 +499,7 @@ async function readNpmManifests(
           if (
             typeof version === "string" &&
             valid(version) &&
-            (!range || satisfies(version, range)) &&
+            (!range || range === "*" || satisfies(version, range)) &&
             versionLine &&
             !entry["link"] &&
             (!entry["name"] || entry["name"] === name)
