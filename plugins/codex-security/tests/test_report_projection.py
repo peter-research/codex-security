@@ -789,6 +789,22 @@ def test_projection_treats_escaped_canonical_markdown_as_text() -> None:
     assert "\\[Open report\\](file:///tmp/report.md)" in markdown
 
 
+def test_escape_markdown_skips_url_and_substitution_scans_for_plain_text(monkeypatch) -> None:
+    value = "ordinary punctuation, Unicode café — no escaping needed"
+
+    def unexpected_scan(*args, **kwargs):
+        raise AssertionError("plain text should return before URL and substitution scans")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(PROJECTION.re, "finditer", unexpected_scan)
+        patch.setattr(PROJECTION.re, "sub", unexpected_scan)
+        escaped = PROJECTION._escape_markdown(value)
+
+    assert escaped == value
+    assert PROJECTION._escape_markdown("a *b*") == r"a \*b\*"
+    assert PROJECTION._escape_markdown("`inline code`") == "`inline code`"
+
+
 def test_projection_escapes_raw_html_in_markdown() -> None:
     manifest, findings, coverage = canonical_documents()
     findings["findings"][0]["summary"] = '<img src="x" onerror="alert(1)">'
