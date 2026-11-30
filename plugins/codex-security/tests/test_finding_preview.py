@@ -437,6 +437,37 @@ def test_large_code_preview_bounds_sizing_probes(monkeypatch: pytest.MonkeyPatch
     assert max(probe_lengths) <= 1_500
 
 
+def test_bounded_json_text_returns_full_value_without_prefix_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    value = "plain preview"
+    original_size = preview.json_size
+    sized_values: list[object] = []
+
+    def observed_size(candidate: object) -> int:
+        sized_values.append(candidate)
+        return original_size(candidate)
+
+    def unexpected_search(*args: object, **kwargs: object) -> None:
+        pytest.fail("prefix search is unnecessary when the complete value fits")
+
+    monkeypatch.setattr(preview, "json_size", observed_size)
+    monkeypatch.setattr(preview, "bisect_right", unexpected_search)
+
+    assert preview.bounded_json_text(value, original_size(value)) == value
+    assert sized_values == [value]
+
+
+def test_bounded_json_text_checks_escaped_size_before_returning_full_value() -> None:
+    value = 'a"b'
+    budget = len(value) + 2
+
+    assert preview.json_size(value) > budget
+    bounded = preview.bounded_json_text(value, budget)
+    assert bounded == 'a"'
+    assert preview.json_size(bounded) <= budget
+
+
 @pytest.mark.parametrize(
     "value",
     ["", "plain", '"\\\n\t\x00', "é", "😀", "a😀é\n", "\ud800"],
