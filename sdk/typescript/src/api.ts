@@ -5077,7 +5077,7 @@ export class CodexSecurity {
           ...(pluginReadRoot === undefined
             ? {}
             : { [pluginReadRoot]: { ".": "read" } }),
-          [runtimeHome]: { ".": "deny" },
+          ...scanCredentialHomePermissions(runtimeHome),
           ...(runtime.deepScanConfigPath !== undefined &&
           runtime.deepScanConfigDirectory === undefined
             ? { [runtime.deepScanConfigPath]: { ".": "deny" } }
@@ -7390,6 +7390,15 @@ export function classifyConnectionFailure(
   return "unknown";
 }
 
+function scanCredentialHomePermissions(credentialHome: string): JsonObject {
+  return {
+    [credentialHome]: { ".": "deny" },
+    ...(process.platform === "linux"
+      ? { [join(credentialHome, "tmp", "arg0-linux")]: { ".": "read" } }
+      : {}),
+  };
+}
+
 export function scanRuntimeCodexConfig(
   config: JsonObject,
   protectedCredentialHome?: string,
@@ -7424,7 +7433,7 @@ export function scanRuntimeCodexConfig(
           ":workspace_roots": "write",
           ...(protectedCredentialHome === undefined
             ? {}
-            : { [protectedCredentialHome]: { ".": "deny" } }),
+            : scanCredentialHomePermissions(protectedCredentialHome)),
         },
       },
       [POLICY_PERMISSION_PROFILE]: {

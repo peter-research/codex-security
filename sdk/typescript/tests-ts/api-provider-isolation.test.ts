@@ -549,6 +549,16 @@ test.each([
                     for (const filesystem of filesystems) {
                       // The same denied home protects both concurrent snapshots.
                       expect(filesystem[sharedHome]).toEqual({ ".": "deny" });
+                      const helperDirectory = join(
+                        sharedHome,
+                        "tmp",
+                        "arg0-linux",
+                      );
+                      if (process.platform === "linux")
+                        expect(filesystem[helperDirectory]).toEqual({
+                          ".": "read",
+                        });
+                      else expect(filesystem[helperDirectory]).toBeUndefined();
                     }
                   }
                   const preflight = await readFile(

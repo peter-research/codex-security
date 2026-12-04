@@ -289,6 +289,13 @@ describe("CodexSecurity preflight configuration", () => {
           ":root": "read",
           ":workspace_roots": "write",
           [credentialHome]: { ".": "deny" },
+          ...(process.platform === "linux"
+            ? {
+                [join(credentialHome, "tmp", "arg0-linux")]: {
+                  ".": "read",
+                },
+              }
+            : {}),
         },
       },
       codex_security_policy: {
