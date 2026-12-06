@@ -2323,6 +2323,74 @@ def test_repository_generation_upgrade_requires_the_original_v2_digest(
             )
 
 
+@pytest.mark.parametrize(
+    ("change", "target_volume_matches", "accepted"),
+    [("device", True, True), ("inode", True, False), ("device", False, False)],
+)
+def test_macos_apfs_remount_migrates_only_the_same_checkout(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+    target_volume_matches: bool,
+    accepted: bool,
+) -> None:
+    import workbench_target_state as target_state
+
+    repository = tmp_path / "repository"
+    revision = initialize_git_repository(repository)
+    state = tmp_path / "state"
+    scan = create_cli_scan(state, tmp_path / "results", repository, target_revision=revision)
+    old_identity = target_state._repository_identity_details(repository)
+    assert old_identity is not None
+    old_generation = old_identity.previous_value or old_identity.value
+    with sqlite3.connect(state / "workbench.sqlite3") as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("UPDATE security_targets SET repository_identity=?", (old_generation,))
+        connection.execute("UPDATE scans SET repository_generation=?", (old_generation,))
+
+        # Model macOS using a persistent APFS volume UUID while retaining the
+        # birth times recorded by the pre-remount v2 identity.
+        common_directory = old_identity.common_directory
+        monkeypatch.setattr(target_state.sys, "platform", "darwin")
+        monkeypatch.setattr(
+            target_state,
+            "_repository_birth_time_ns",
+            lambda path, _metadata: (
+                old_identity.birth_time_ns
+                if path == common_directory
+                else old_identity.object_birth_time_ns
+            ),
+        )
+        monkeypatch.setattr(
+            target_state,
+            "_macos_volume_uuid",
+            lambda path: (
+                "12345678-1234-5678-1234-567812345678"
+                if target_volume_matches or Path(path) != repository
+                else "87654321-4321-8765-4321-876543218765"
+            ),
+        )
+        change_repository_metadata(monkeypatch, repository, change)
+
+        if accepted:
+            assert (
+                target_state.ensure_security_target(connection, str(repository)) == scan["targetId"]
+            )
+            current = target_state._repository_identity_details(repository)
+            assert current is not None and current.value.startswith("repository_v4_sha256_")
+            assert (
+                connection.execute("SELECT repository_identity FROM security_targets").fetchone()[0]
+                == current.value
+            )
+            assert (
+                connection.execute("SELECT repository_generation FROM scans").fetchone()[0]
+                == current.value
+            )
+        else:
+            with pytest.raises(SystemExit, match="no longer matches"):
+                target_state.ensure_security_target(connection, str(repository))
+
+
 @pytest.mark.parametrize("historical_scan", (False, True))
 @pytest.mark.parametrize("binding", ("authenticated", "unmatched", "remounted"))
 def test_repository_generation_migration_preserves_null_history(
