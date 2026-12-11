@@ -341,6 +341,7 @@ export function validateExternalEvidenceFields(
     const normalizedAuthority = (authority ?? "")
       .replace(/[@:#?]/gu, "")
       .normalize("NFKC");
+    const bracketedHost = /^https?:\/\/\[/iu.test(url);
     let validHost = true;
     if (authority?.includes("[") || authority?.includes("]")) {
       const hostname = /^\[([^\]]+)\](?::[\s\S]*)?$/u.exec(authority)?.[1];
@@ -362,6 +363,9 @@ export function validateExternalEvidenceFields(
       throw new Error(
         "Evidence URLs must be HTTP(S) links without credentials.",
       );
+    // Keep Cloud-supported scoped IPv6 and IPvFuture hosts accepted as in ArmorCode.
+    if (!URL.canParse(url) && !bracketedHost)
+      throw new Error("Evidence URLs must be valid HTTP(S) links.");
   }
   return result;
 }

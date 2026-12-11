@@ -317,6 +317,24 @@ function normalizeResult(result: unknown) {
   return normalizeAtRoot({ ...trivyReport(), Results: [result] });
 }
 
+test.each(["https://bad host/1", "https://host:bad/1"])(
+  "excludes Trivy findings with malformed evidence URL %s",
+  (url) => {
+    const result = trivyReport().Results[0]!;
+    const vulnerability = result.Vulnerabilities[0]!;
+    const output = normalizeResult({
+      ...result,
+      Vulnerabilities: [{ ...vulnerability, PrimaryURL: url }],
+    });
+    expect(output.findings).toEqual([]);
+    expect(output.excluded).toHaveLength(1);
+    expect(output.excluded[0]).toMatchObject({
+      position: 1,
+      reason: expect.stringContaining("valid HTTP(S)"),
+    });
+  },
+);
+
 test("a later PURL enriches the ecosystem without changing a Poetry occurrence's identity", () => {
   const result = trivyReport().Results[0]!;
   const run = (PkgIdentifier?: { PURL: string }) =>

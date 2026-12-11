@@ -433,6 +433,35 @@ test("requires the vendor producer and excludes inconsistent rule and vendor ide
   expect(() => normalizeEndorSarif(sarif)).toThrow("endorctl");
 });
 
+test.each(["https://bad host/1", "https://host:bad/1"])(
+  "excludes Endor SARIF findings with malformed evidence URL %s",
+  (url) => {
+    const sarif = endorSarif();
+    const run = sarif.runs[0]!;
+    const result = run.results[0]!;
+    const output = normalizeEndorSarif({
+      ...sarif,
+      runs: [
+        {
+          ...run,
+          results: [
+            {
+              ...result,
+              properties: { ...result.properties, "finding-url": url },
+            },
+          ],
+        },
+      ],
+    });
+    expect(output.findings).toEqual([]);
+    expect(output.excluded).toHaveLength(1);
+    expect(output.excluded[0]).toMatchObject({
+      position: 1,
+      reason: expect.stringContaining("valid HTTP(S)"),
+    });
+  },
+);
+
 test("Endor SARIF selects exact rule IDs and original indexes within each run", () => {
   const input = endorSarif();
   const originalRun = input.runs[0]!;
