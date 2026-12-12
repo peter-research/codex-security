@@ -183,8 +183,14 @@ for command discovery and output formats.
 ## Recover an interrupted task
 
 If Codex stops waiting for a Deep Scan in chat, ask it to continue the same
-scan ID. The scan can keep running after the turn ends. If a scan reports an
-error, keep its ID, output directory, and error message.
+scan ID. The scan can keep running after the turn ends and may continue using
+its allowance; stopping or detaching the chat does not necessarily cancel it.
+To cancel explicitly, use `cancel_codex_security_scan` from the owning thread
+or the workbench cancellation action. While a scan is pending, wait for its
+current coordinator call instead of repeatedly requesting context or reporting
+unchanged progress. If the host returns control, rejoin the same scan ID only
+after that call has returned. If a scan reports an error, keep its ID, output
+directory, and error message.
 
 For terminal scans, inspect an explicit ID so history commands refer to the same
 run:
